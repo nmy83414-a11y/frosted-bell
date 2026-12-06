@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bellfrost Chronicles — Vụ án #01: Đêm Trắng Đồi Thông</title>
+
+  <!-- Font hỗ trợ đầy đủ tiếng Việt & mang chất retro trinh thám -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;600;700&family=VT323&display=swap"
+    rel="stylesheet"
+  />
+
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main id="app-shell">
+    <!-- Khung hiển thị chính 16:9 tối ưu cho PC -->
+    <section id="game-stage" aria-label="Màn hình trò chơi Bellfrost Chronicles">
+      <!-- LỚP 1: Canvas Chunky Pixel Art độ phân giải gốc 192x108 -->
+      <canvas id="pixel-canvas" width="192" height="108"></canvas>
+
+      <!-- LỚP 2: Canvas Ánh sáng động (Light Beams, đa sắc, khói/lửa/bụi, tuyết rơi) -->
+      <canvas id="light-canvas" width="960" height="540"></canvas>
+
+      <!-- Lớp phủ CRT cổ điển (bật/tắt trong Cài đặt) -->
+      <div id="crt-overlay" class="hidden" aria-hidden="true"></div>
+
+      <!-- Lớp phủ chuyển cảnh mượt -->
+      <div id="fade-overlay" aria-hidden="true"></div>
+
+      <!-- Nhãn tên đồ vật khi rê chuột (không dùng khung vuông thô) -->
+      <div id="hover-label" class="hidden" aria-live="polite"></div>
+
+      <!-- Hiển thị vật phẩm đang cầm trên tay để ghép/dùng -->
+      <div id="held-item-indicator" class="hidden">
+        <canvas id="held-item-canvas" width="24" height="24"></canvas>
+        <span id="held-item-name"></span>
+        <small>(Chuột phải để bỏ)</small>
+      </div>
+
+      <!-- Thông báo nhanh (Lưu game, Nhặt đồ, Cập nhật Sổ tay) -->
+      <div id="toast-container" aria-live="polite"></div>
+
+      <!-- =========================================================
+           KHUNG THOẠI ĐẶT PHÍA TRÊN (CHUẨN THE DARKSIDE DETECTIVE)
+           ========================================================= -->
+      <div id="dialogue-box" class="hidden" role="dialog" aria-live="polite">
+        <div id="portrait-frame">
+          <canvas id="portrait-canvas" width="32" height="32"></canvas>
+        </div>
+        <div id="dialogue-content">
+          <div id="dialogue-header">
+            <span id="dialogue-speaker">Detective Arthur Vance</span>
+            <span id="dialogue-prompt">[Click / Space] ▼</span>
+          </div>
+          <p id="dialogue-text"></p>
+          <!-- Vùng chọn đáp án khi thẩm vấn / đối chất hung thủ -->
+          <div id="dialogue-choices" class="hidden"></div>
+        </div>
+      </div>
+
+      <!-- =========================================================
+           THANH CÔNG CỤ & TÚI ĐỒ (HUD) Ở MÉP DƯỚI
+           ========================================================= -->
+      <footer id="hud-bar" class="hidden">
+        <div class="hud-left">
+          <button id="btn-notebook" class="hud-btn" type="button" title="Mở Sổ Tay Vụ Án (Tab)">
+            <span class="btn-icon">📓</span>
+            <span>Sổ Tay</span>
+            <kbd>Tab</kbd>
+            <span id="notebook-badge" class="badge hidden">!</span>
+          </button>
+
+          <button id="btn-map" class="hud-btn" type="button" title="Mở Bản Đồ Chuyển Cảnh (M)">
+            <span class="btn-icon">🗺️</span>
+            <span>Bản Đồ</span>
+            <kbd>M</kbd>
+          </button>
+
+          <div id="scene-location-pill" title="Vị trí hiện tại">
+            <span id="chapter-tag">CH.1</span>
+            <span id="scene-title">Cổng Sắt Đồi Thông</span>
+          </div>
+        </div>
+
+        <!-- Các ô túi đồ pixel (engine.js sẽ render icon vào đây) -->
+        <div id="inventory-bar" aria-label="Túi đồ vật chứng">
+          <div id="inventory-slots"></div>
+        </div>
+
+        <div class="hud-right">
+          <button id="btn-settings" class="hud-btn" type="button" title="Mở Cài Đặt (Esc)">
+            <span class="btn-icon">⚙️</span>
+            <span>Cài Đặt</span>
+            <kbd>Esc</kbd>
+          </button>
+        </div>
+      </footer>
+
+      <!-- =========================================================
+           MÀN HÌNH CHỜ HOẠT ẢNH (TITLE SCREEN)
+           ========================================================= -->
+      <div id="title-screen">
+        <div class="title-panel">
+          <p class="title-eyebrow">BELLFROST CITY • CHUNKY PIXEL NOIR</p>
+          <h1 class="title-logo">BELLFROST<br />CHRONICLES</h1>
+          <p class="title-subtitle">
+            Vụ án #01: <strong>Đêm Trắng Đồi Thông</strong>
+          </p>
+
+          <nav class="title-menu" aria-label="Menu chính">
+            <button id="btn-continue" class="menu-btn primary hidden" type="button">
+              ▶ Tiếp tục điều tra
+            </button>
+            <button id="btn-new-game" class="menu-btn primary" type="button">
+              ❄ Bắt đầu vụ án mới
+            </button>
+            <button id="btn-case-board" class="menu-btn" type="button">
+              📌 Bảng Vụ Án (Case Board)
+            </button>
+            <button id="btn-title-settings" class="menu-btn" type="button">
+              ⚙ Cài đặt &amp; Lưu trữ
+            </button>
+          </nav>
+
+          <p class="title-controls-hint">
+            Chuột trái: Đi / Soi / Ghép đồ &nbsp;•&nbsp; Chuột phải: Bỏ chọn đồ &nbsp;•&nbsp;
+            <kbd>Tab</kbd> Sổ tay &nbsp;•&nbsp; <kbd>M</kbd> Bản đồ &nbsp;•&nbsp; <kbd>Esc</kbd> Cài đặt
+          </p>
+        </div>
+      </div>
+
+      <!-- =========================================================
+           MÀN HÌNH CHUYỂN CHƯƠNG / KẾT VỤ ÁN (CUTSCENE BANNER)
+           ========================================================= -->
+      <div id="chapter-banner" class="hidden" role="dialog" aria-modal="true">
+        <div class="banner-inner">
+          <p id="banner-eyebrow">VỤ ÁN #01 • THE PINEHILL NOCTURNE</p>
+          <h2 id="banner-title">CHƯƠNG 1: TUYẾT ĐỎ ĐỒI THÔNG</h2>
+          <p id="banner-desc"></p>
+          <button id="btn-banner-continue" class="menu-btn primary" type="button">
+            Tiếp tục ▶
+          </button>
+        </div>
+      </div>
+
+      <!-- =========================================================
+           MODAL 1: BẢNG VỤ ÁN (CASE BOARD — 4 CHƯƠNG + MODULE MỞ RỘNG)
+           ========================================================= -->
+      <div id="modal-case-board" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+        <div class="modal-window wide">
+          <header class="modal-header">
+            <h3>📌 BẢNG VỤ ÁN — VĂN PHÒNG ARTHUR VANCE</h3>
+            <button class="modal-close" data-close="modal-case-board" type="button" aria-label="Đóng">✕</button>
+          </header>
+
+          <div class="modal-body case-board-grid">
+            <!-- Case #01: Đêm Trắng Đồi Thông (4 Chương) -->
+            <article class="case-card active-case">
+              <div class="case-pin"></div>
+              <span class="case-status open">ĐANG MỞ</span>
+              <h4>Vụ án #01: Đêm Trắng Đồi Thông</h4>
+              <p class="case-meta">4 Chương • 14 Bối cảnh • Biệt thự Sterling</p>
+              <p class="case-summary">
+                Đêm 24/12, nhà tài phiệt Alistair Sterling tử vong trong Nhà Kính khóa trái giữa bão tuyết không một dấu chân, đúng lúc chuông tháp ngừng ngân.
+              </p>
+              <div class="case-chapter-actions">
+                <button class="mini-btn" data-start-chapter="1" type="button" id="btn-jump-ch1">Ch.1</button>
+                <button class="mini-btn" data-start-chapter="2" type="button" id="btn-jump-ch2">Ch.2</button>
+                <button class="mini-btn" data-start-chapter="3" type="button" id="btn-jump-ch3">Ch.3</button>
+                <button class="mini-btn" data-start-chapter="4" type="button" id="btn-jump-ch4">Ch.4</button>
+              </div>
+            </article>
+
+            <!-- Case #02: Module mở rộng tương lai -->
+            <article class="case-card locked-case">
+              <div class="case-pin"></div>
+              <span class="case-status locked">SẮP RA MẮT</span>
+              <h4>Vụ án #02: Chuyến Xe Buýt Tuyến 24</h4>
+              <p class="case-meta">Hồ sơ lưu trữ • Mở rộng</p>
+              <p class="case-summary">
+                Chuyến xe điện đêm chạy qua cầu sương mù mang theo 7 hành khách, nhưng khi cập bến chỉ còn lại 6 chiếc áo khoác phủ tuyết.
+              </p>
+            </article>
+
+            <!-- Case #03: Module mở rộng tương lai -->
+            <article class="case-card locked-case">
+              <div class="case-pin"></div>
+              <span class="case-status locked">SẮP RA MẮT</span>
+              <h4>Vụ án #03: Kho Thư Chết</h4>
+              <p class="case-meta">Hồ sơ lưu trữ • Mở rộng</p>
+              <p class="case-summary">
+                Hàng trăm lá thư gửi ông già Noel từ năm 1924 bất ngờ xuất hiện trong bưu điện cũ với dấu niêm phong bằng sáp đen.
+              </p>
+            </article>
+          </div>
+        </div>
+      </div>
+
+      <!-- =========================================================
+           MODAL 2: SỔ TAY VỤ ÁN (CASE NOTEBOOK — PHÍM TAB)
+           ========================================================= -->
+      <div id="modal-notebook" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+        <div class="modal-window wide">
+          <header class="modal-header">
+            <h3>📓 SỔ TAY VỤ ÁN — ARTHUR VANCE</h3>
+            <button class="modal-close" data-close="modal-notebook" type="button" aria-label="Đóng">✕</button>
+          </header>
+
+          <div class="notebook-tabs" role="tablist">
+            <button class="nb-tab active" data-nb-tab="objectives" type="button" role="tab">Mục tiêu</button>
+            <button class="nb-tab" data-nb-tab="clues" type="button" role="tab">Manh mối đã thu thập</button>
+            <button class="nb-tab" data-nb-tab="profiles" type="button" role="tab">Nhân vật &amp; Nghi phạm</button>
+          </div>
+
+          <div class="modal-body notebook-body">
+            <div id="nb-panel-objectives" class="nb-panel active">
+              <ul id="nb-objectives-list" class="nb-list"></ul>
+            </div>
+
+            <div id="nb-panel-clues" class="nb-panel">
+              <ul id="nb-clues-list" class="nb-list"></ul>
+            </div>
+
+            <div id="nb-panel-profiles" class="nb-panel">
+              <div id="nb-profiles-grid" class="profiles-grid"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- =========================================================
+           MODAL 3: BẢN ĐỒ CHUYỂN CẢNH NHANH (PHÍM M)
+           ========================================================= -->
+      <div id="modal-map" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+        <div class="modal-window">
+          <header class="modal-header">
+            <h3>🗺️ BẢN ĐỒ ĐỒI THÔNG — <span id="map-chapter-label">CHƯƠNG 1</span></h3>
+            <button class="modal-close" data-close="modal-map" type="button" aria-label="Đóng">✕</button>
+          </header>
+
+          <div class="modal-body">
+            <p class="modal-hint">Chọn một địa điểm đã mở để Detective Arthur Vance di chuyển ngay tới đó:</p>
+            <div id="map-locations" class="map-grid"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- =========================================================
+           MODAL 4: CÀI ĐẶT & QUẢN LÝ SAVE (PHÍM ESC)
+           ========================================================= -->
+      <div id="modal-settings" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+        <div class="modal-window">
+          <header class="modal-header">
+            <h3>⚙️ CÀI ĐẶT HỆ THỐNG</h3>
+            <button class="modal-close" data-close="modal-settings" type="button" aria-label="Đóng">✕</button>
+          </header>
+
+          <div class="modal-body settings-body">
+            <!-- Âm thanh -->
+            <div class="settings-group">
+              <h4>Âm thanh (Web Audio API)</h4>
+              <label class="setting-row">
+                <span>Nhạc nền (BGM)</span>
+                <div class="range-wrap">
+                  <input id="set-bgm" type="range" min="0" max="100" value="65" />
+                  <span id="val-bgm">65%</span>
+                </div>
+              </label>
+              <label class="setting-row">
+                <span>Hiệu ứng &amp; Giọng thoại (SFX)</span>
+                <div class="range-wrap">
+                  <input id="set-sfx" type="range" min="0" max="100" value="80" />
+                  <span id="val-sfx">80%</span>
+                </div>
+              </label>
+            </div>
+
+            <!-- Hiển thị & Tốc độ chữ -->
+            <div class="settings-group">
+              <h4>Hiển thị &amp; Trải nghiệm</h4>
+              <label class="setting-row">
+                <span>Tốc độ chữ thoại</span>
+                <select id="set-text-speed">
+                  <option value="slow">Chậm (Cổ điển)</option>
+                  <option value="normal" selected>Vừa phải</option>
+                  <option value="fast">Nhanh</option>
+                  <option value="instant">Hiện ngay lập tức</option>
+                </select>
+              </label>
+
+              <label class="setting-row checkbox-row">
+                <span>Ánh sáng động (Luồng trăng, lửa, đa sắc)</span>
+                <input id="set-lighting" type="checkbox" checked />
+              </label>
+
+              <label class="setting-row checkbox-row">
+                <span>Hiệu ứng tuyết rơi &amp; hạt môi trường</span>
+                <input id="set-snow" type="checkbox" checked />
+              </label>
+
+              <label class="setting-row checkbox-row">
+                <span>Lớp phủ viền màn hình CRT cổ điển</span>
+                <input id="set-crt" type="checkbox" />
+              </label>
+            </div>
+
+            <!-- Lưu trữ tiến độ -->
+            <div class="settings-group">
+              <h4>Lưu trữ &amp; Tiến độ</h4>
+              <div class="settings-actions-grid">
+                <button id="btn-save-now" class="mini-btn accent" type="button">💾 Lưu thủ công</button>
+                <button id="btn-export-save" class="mini-btn" type="button">⬇ Xuất file Save (.json)</button>
+                <button id="btn-import-save" class="mini-btn" type="button">⬆ Nhập file Save</button>
+                <button id="btn-return-title" class="mini-btn" type="button">🏠 Về Màn hình chính</button>
+                <button id="btn-reset-save" class="mini-btn danger" type="button">🗑 Xóa Save &amp; Chơi lại</button>
+              </div>
+              <input id="import-file-input" type="file" accept=".json" class="hidden" />
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Khởi tạo namespace dùng chung cho toàn bộ module -->
+  <script>
+    window.BF = window.BF || {
+      chapters: {},
+      scenes: {},
+      sprites: {},
+      portraits: {},
+      itemIcons: {},
+      items: {},
+      recipes: []
+    };
+  </script>
+
+  <!-- 1. Hệ thống lõi: Âm thanh, Đồ họa nhân vật & Dữ liệu cốt truyện -->
+  <script src="audio.js"></script>
+  <script src="sprites.js"></script>
+  <script src="story_data.js"></script>
+
+  <!-- 2. Chương 1: Tuyết Đỏ Đồi Thông (3 bối cảnh) -->
+  <script src="scenes/ch1_gate.js"></script>
+  <script src="scenes/ch1_foyer.js"></script>
+  <script src="scenes/ch1_conservatory.js"></script>
+
+  <!-- 3. Chương 2: Bóng Ma Trong Sổ Sách (4 bối cảnh) -->
+  <script src="scenes/ch2_library.js"></script>
+  <script src="scenes/ch2_kitchen.js"></script>
+  <script src="scenes/ch2_cellar.js"></script>
+  <script src="scenes/ch2_study.js"></script>
+
+  <!-- 4. Chương 3: Lời Nói Dối Dưới Tháp Chuông (4 bối cảnh) -->
+  <script src="scenes/ch3_courtyard.js"></script>
+  <script src="scenes/ch3_attic.js"></script>
+  <script src="scenes/ch3_clockroom.js"></script>
+  <script src="scenes/ch3_belfry.js"></script>
+
+  <!-- 5. Chương 4: Phiên Tòa Trước Bình Minh (3 bối cảnh) -->
+  <script src="scenes/ch4_passage.js"></script>
+  <script src="scenes/ch4_dining.js"></script>
+  <script src="scenes/ch4_parlor.js"></script>
+
+  <!-- 6. Bộ máy lõi chạy sau cùng khi toàn bộ dữ liệu đã sẵn sàng -->
+  <script src="engine.js"></script>
+</body>
+</html>
